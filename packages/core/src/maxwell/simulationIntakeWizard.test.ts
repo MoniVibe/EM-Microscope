@@ -41,7 +41,7 @@ describe("L9.7 simulation intake wizard routing", () => {
     expect(decision.generatedTemplate.kind).toBe("scalar-aperture-lens-template");
   });
 
-  it("routes periodic grating answers to RCWA workflow", () => {
+  it("routes periodic grating answers to rigorous RCWA workflow", () => {
     const decision = createSimulationIntakeDecision(answers({
       problemType: "periodic-grating",
       desiredOutput: "diffraction-orders",
@@ -49,8 +49,9 @@ describe("L9.7 simulation intake wizard routing", () => {
       material: "periodic-material-pattern",
       rigor: "convergence-tested-report"
     }));
-    expect(decision.routeDecision.recommendedSolver).toBe("rcwa-1d-preview");
-    expect(decision.evidenceTask.taskType).toBe("rcwa-convergence");
+    expect(decision.routeDecision.recommendedSolver).toBe("rigorous-rcwa");
+    expect(decision.routeDecision.status).toBe("external-required");
+    expect(decision.evidenceTask.taskType).toBe("rigorous-rcwa-validation-gate");
     expect(decision.generatedTemplate.kind).toBe("rcwa-binary-grating-template");
     expect(decision.generatedTemplate.rcwaPreviewSpec?.harmonicCount).toBe(9);
   });

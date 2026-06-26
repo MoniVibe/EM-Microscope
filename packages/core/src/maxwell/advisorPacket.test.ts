@@ -344,7 +344,7 @@ describe("L9.9 boundaries and regressions", () => {
 
     expect(registry.label).toBe("L9.8 Guided Example Library / Known Experiment Pack");
     expect(registry.entries.map((entry) => entry.id)).toContain("scalar-circular-aperture-airy");
-    expect(loadExampleLibraryEntry("rcwa-binary-grating").evidenceTask.taskType).toBe("rcwa-convergence");
+    expect(loadExampleLibraryEntry("rcwa-binary-grating").evidenceTask.taskType).toBe("rigorous-rcwa-validation-gate");
   });
 
   it("keeps L9.7 wizard working", () => {
@@ -368,10 +368,11 @@ describe("L9.9 boundaries and regressions", () => {
     expect(loaded.evidenceTask.generatedArtifacts.length).toBeGreaterThan(0);
   });
 
-  it("keeps L9.3 RCWA working", () => {
+  it("keeps RCWA example routed through the rigorous validation gate", () => {
     const loaded = loadExampleLibraryEntry("rcwa-binary-grating");
 
-    expect(loaded.routeDecision.recommendedSolver).toBe("rcwa-1d-preview");
+    expect(loaded.routeDecision.recommendedSolver).toBe("rigorous-rcwa");
+    expect(loaded.evidenceTask.taskType).toBe("rigorous-rcwa-validation-gate");
     expect(loaded.actions.map((action) => action.label)).toContain("Load Example");
   });
 

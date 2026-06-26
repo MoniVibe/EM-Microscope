@@ -83,7 +83,8 @@ describe("L9.8 example library filters", () => {
   it.each([
     ["planar-tmm", "planar-air-glass-interface"],
     ["scalar-propagation", "scalar-circular-aperture-airy"],
-    ["rcwa-1d-preview", "rcwa-binary-grating"],
+    ["rigorous-rcwa", "rcwa-binary-grating"],
+    ["rcwa-1d-preview", "rcwa-no-pattern-tmm-consistency"],
     ["fdtd-2d-cpu", "fdtd2d-point-source"],
     ["external-fdtd-meep", "external-transparent-finite-block"],
     ["diagnostics", "diagnostic-slanted-edge-mtf"],
@@ -110,6 +111,7 @@ describe("L9.8 example library filters", () => {
     expect(ids(filterExampleLibraryEntries({ text: "Airy" }))).toEqual(["scalar-circular-aperture-airy"]);
     expect(ids(filterExampleLibraryEntries({ text: "grating", hasConvergenceEvidence: true }))).toContain("rcwa-binary-grating");
     expect(ids(filterExampleLibraryEntries({ hasAnalyticReference: true }))).toContain("planar-air-glass-interface");
+    expect(ids(filterExampleLibraryEntries({ externalEvidenceRequired: true }))).toContain("rcwa-binary-grating");
     expect(ids(filterExampleLibraryEntries({ externalEvidenceRequired: true }))).toContain("external-transparent-finite-block");
     expect(ids(filterExampleLibraryEntries({ hasMeasuredDataWorkflow: true }))).toContain("diagnostic-slanted-edge-mtf");
     expect(ids(filterExampleLibraryEntries({ unsupported: true }))).toEqual(["gap-unsupported-curved-material-lens"]);
@@ -120,7 +122,7 @@ describe("L9.8 example loading", () => {
   it.each([
     ["planar-air-glass-interface", "planar-tmm", "tmm-report"],
     ["scalar-circular-aperture-airy", "scalar-propagation", "scalar-validation"],
-    ["rcwa-binary-grating", "rcwa-1d-preview", "rcwa-convergence"],
+    ["rcwa-binary-grating", "rigorous-rcwa", "rigorous-rcwa-validation-gate"],
     ["fdtd2d-point-source", "fdtd-2d-cpu", "fdtd2d-validation"],
     ["external-transparent-finite-block", "external-fdtd-meep", "external-fdtd-run-pack"],
     ["gap-unsupported-curved-material-lens", "unsupported", "unsupported-gap-report"]

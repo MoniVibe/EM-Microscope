@@ -10,6 +10,7 @@ import {
 export type SolverEvidenceTaskType =
   | "tmm-report"
   | "scalar-validation"
+  | "rigorous-rcwa-validation-gate"
   | "rcwa-convergence"
   | "fdtd2d-validation"
   | "external-fdtd-run-pack"
@@ -271,6 +272,7 @@ export function solverEvidencePromotionJson(promotion: SolverEvidenceCampaignPro
 function taskTypeForRoute(routeId: SolverRouteSolverId): SolverEvidenceTaskType {
   if (routeId === "planar-tmm") return "tmm-report";
   if (routeId === "scalar-propagation") return "scalar-validation";
+  if (routeId === "rigorous-rcwa") return "rigorous-rcwa-validation-gate";
   if (routeId === "rcwa-1d-preview") return "rcwa-convergence";
   if (routeId === "fdtd-2d-cpu" || routeId === "fdtd-2d-webgpu") return "fdtd2d-validation";
   if (routeId === "external-fdtd-meep") return "external-fdtd-run-pack";
@@ -280,6 +282,7 @@ function taskTypeForRoute(routeId: SolverRouteSolverId): SolverEvidenceTaskType 
 function taskLabel(taskType: SolverEvidenceTaskType): string {
   if (taskType === "tmm-report") return "TMM R/T/A evidence report";
   if (taskType === "scalar-validation") return "Scalar propagation validation pack";
+  if (taskType === "rigorous-rcwa-validation-gate") return "Rigorous RCWA validation-gate evidence pack";
   if (taskType === "rcwa-convergence") return "RCWA convergence evidence pack";
   if (taskType === "fdtd2d-validation") return "2D FDTD stability/convergence evidence pack";
   if (taskType === "external-fdtd-run-pack") return "External FDTD run pack and import checklist";
@@ -313,6 +316,17 @@ function artifactsFor(taskType: SolverEvidenceTaskType): EvidenceArtifact[] {
       artifact("rcwa_orders.csv", "csv", "Diffraction order efficiency table."),
       artifact("rcwa_convergence.csv", "csv", "Harmonic convergence rows."),
       artifact("rcwa_tmm_consistency.csv", "csv", "No-pattern TMM consistency rows.")
+    ];
+  }
+  if (taskType === "rigorous-rcwa-validation-gate") {
+    return [
+      artifact("rigorous_rcwa_validation_gate.json", "json", "Rigorous RCWA gate manifest with route/task hashes and benchmark status."),
+      artifact("rigorous_rcwa_validation_report.md", "markdown", "Human-readable rigorous RCWA validation plan, limitations, and evidence checklist."),
+      artifact("rigorous_rcwa_benchmark_matrix.csv", "csv", "Required benchmark matrix for convergence, order fields, near fields, and external references."),
+      artifact("rigorous_rcwa_convergence.csv", "csv", "Harmonic convergence rows for implemented rigorous RCWA observables."),
+      artifact("rigorous_rcwa_order_fields.csv", "csv", "Complex reflected/transmitted E/H diffraction-order field evidence rows."),
+      artifact("rigorous_rcwa_near_field_samples.csv", "csv", "Complex E/H near-field monitor evidence rows where available."),
+      artifact("rigorous_rcwa_external_reference_checklist.csv", "checklist", "Checklist for S4/published order, field, near-field, citation, and run-ID imports.")
     ];
   }
   if (taskType === "fdtd2d-validation") {
@@ -364,6 +378,14 @@ function inputsFor(scene: SolverSceneDescriptor, decision: SolverRouteDecision, 
       input("postprocess_log.json", "Postprocess log", "external-results", true, "external-required", "pending-external-run", ["Import postprocess receipt."])
     );
   }
+  if (taskType === "rigorous-rcwa-validation-gate") {
+    inputs.push(
+      input("s4_or_published_order_reference", "S4/published order reference", "external-results", true, "external-required", "pending-external-rcwa-reference", ["Import diffraction-order powers with citation or S4 run ID."]),
+      input("s4_or_published_field_reference", "S4/published complex E/H field reference", "external-results", true, "external-required", "pending-external-rcwa-reference", ["Import phase-sensitive complex E/H order-field evidence where claimed."]),
+      input("s4_or_published_near_field_reference", "S4/published near-field reference", "external-results", true, "external-required", "pending-external-rcwa-reference", ["Import same-sample complex E/H near-field monitor evidence where patterned near fields are claimed."]),
+      input("rcwa_source_provenance", "RCWA source provenance", "external-results", true, "external-required", "pending-external-rcwa-reference", ["Provide published citation or S4 run ID for every production reference table."])
+    );
+  }
   if (taskType === "unsupported-gap-report") {
     inputs.push(
       input("unsupported-features", "Unsupported features", "unsupported-feature", true, "available", hashFor("unsupported", decision.unsupportedItems), decision.unsupportedItems)
@@ -376,6 +398,7 @@ function whyFor(taskType: SolverEvidenceTaskType, decision: SolverRouteDecision)
   const base = [...decision.reasons];
   if (taskType === "tmm-report") return [...base, "TMM evidence needs R/T/A, material receipts, and energy balance."];
   if (taskType === "scalar-validation") return [...base, "Scalar evidence needs profiles, residual rows, monitor summaries, and ideal-element warnings."];
+  if (taskType === "rigorous-rcwa-validation-gate") return [...base, "Rigorous RCWA evidence needs harmonic convergence, complex order-field and near-field artifacts, and external S4/published references before production claims."];
   if (taskType === "rcwa-convergence") return [...base, "RCWA evidence needs order efficiencies, harmonic convergence, energy balance, and no-pattern TMM consistency."];
   if (taskType === "fdtd2d-validation") return [...base, "2D FDTD evidence needs CFL/stability, grid convergence, energy traces, monitor traces, and backend/parity receipts."];
   if (taskType === "external-fdtd-run-pack") return [...base, "External FDTD evidence needs a run pack plus imported receipt, flux, field-slice, energy, and postprocess artifacts."];
@@ -385,6 +408,7 @@ function whyFor(taskType: SolverEvidenceTaskType, decision: SolverRouteDecision)
 function warningsFor(taskType: SolverEvidenceTaskType, decision: SolverRouteDecision): string[] {
   const warnings: string[] = [];
   if (decision.status !== "ready") warnings.push(`Route status is ${decision.status}; review validation before using this evidence.`);
+  if (taskType === "rigorous-rcwa-validation-gate") warnings.push("Rigorous RCWA is validation-gated; production patterned-stack use requires external S4/published benchmark evidence.");
   if (taskType === "rcwa-convergence") warnings.push("RCWA preview is bounded to 1D binary periodic gratings and capped harmonic counts.");
   if (taskType === "fdtd2d-validation") warnings.push("2D FDTD evidence is a bounded TMz diagnostic slice, not a full finite-geometry proof.");
   if (taskType === "external-fdtd-run-pack") warnings.push("External FDTD execution occurs outside the browser and must be imported with receipts.");
@@ -400,6 +424,7 @@ function limitationsForTask(taskType: SolverEvidenceTaskType): string[] {
     "Evidence generation is not arbitrary 3D Maxwell, FEM, or BEM."
   ];
   if (taskType === "external-fdtd-run-pack") return ["The app does not execute external Meep/FDTD and does not replace external solvers.", ...shared];
+  if (taskType === "rigorous-rcwa-validation-gate") return ["The rigorous RCWA gate does not certify production use without complete external/published benchmark evidence.", "Finite nonperiodic, curved/freeform, FEM, and BEM solves remain outside this evidence task.", ...shared];
   if (taskType === "unsupported-gap-report") return ["Unsupported/scaffold scenes are not runnable from this evidence pack.", ...shared];
   return shared;
 }
@@ -410,8 +435,12 @@ function actionsFor(taskType: SolverEvidenceTaskType): SolverEvidenceAction[] {
     action("export-evidence-bundle", "Export Evidence Bundle", "export", true, "Download solver_evidence_task.md/json and CSV evidence manifests."),
     action("add-to-engineering-evidence-campaign", "Add to Engineering Evidence Campaign", "promote", true, "Promote task hash, route hash, warnings, and limitations into campaign handoff metadata.")
   ];
-  if (taskType === "tmm-report" || taskType === "scalar-validation" || taskType === "rcwa-convergence" || taskType === "fdtd2d-validation") {
+  if (taskType === "tmm-report" || taskType === "scalar-validation" || taskType === "rigorous-rcwa-validation-gate" || taskType === "rcwa-convergence" || taskType === "fdtd2d-validation") {
     actions.splice(1, 0, action("run-available-in-browser-checks", "Run In-Browser Checks", "run-check", true, "Open or hand off to the implemented bounded in-browser diagnostic lane."));
+  }
+  if (taskType === "rigorous-rcwa-validation-gate") {
+    actions.push(action("import-rcwa-benchmark-evidence", "Import RCWA Benchmark Evidence", "import", true, "Import S4/published order, field, near-field, and source-provenance references."));
+    actions.push(action("validate-rcwa-gate", "Validate RCWA Gate", "run-check", true, "Run the RCWA validation gate over convergence and external-reference artifacts before promotion."));
   }
   if (taskType === "external-fdtd-run-pack") {
     actions.unshift(action("generate-external-run-pack", "Generate External Run Pack", "export", true, "Write scene manifest, Meep helper script, run config, receipts, README, and postprocess scaffold."));

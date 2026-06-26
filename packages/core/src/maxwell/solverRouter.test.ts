@@ -30,12 +30,14 @@ describe("L9.4 solver router scene classification", () => {
     expect(decision.reasons.join(" ")).toContain("ideal aperture/lens");
   });
 
-  it("routes 1D binary periodic grating to RCWA preview", () => {
+  it("routes 1D binary periodic grating to rigorous RCWA validation gate", () => {
     const decision = routeSolverScene(createSolverRouteExampleScene("rcwa"));
 
-    expect(decision.recommendedSolver).toBe("rcwa-1d-preview");
-    expect(decision.status).toBe("warning");
+    expect(decision.recommendedSolver).toBe("rigorous-rcwa");
+    expect(decision.status).toBe("external-required");
+    expect(decision.validationChecks.map((check) => check.id)).toContain("rigorous-rcwa-validation-gate");
     expect(decision.validationChecks.map((check) => check.id)).toContain("rcwa-harmonic-convergence");
+    expect(decision.validationChecks.some((check) => check.status === "external-required")).toBe(true);
   });
 
   it("routes small 2D finite geometry slice to 2D FDTD sandbox", () => {
@@ -92,12 +94,14 @@ describe("L9.4 solver route reasoning", () => {
     expect(tmm?.reasons.join(" ")).toContain("lateral periodic");
   });
 
-  it("explains why RCWA is rejected for nonperiodic finite block", () => {
+  it("explains why RCWA routes are rejected for nonperiodic finite block", () => {
     const decision = routeSolverScene(createSolverRouteExampleScene("external"));
-    const rcwa = decision.alternatives.find((alternative) => alternative.solverId === "rcwa-1d-preview");
+    const rcwa = decision.alternatives.find((alternative) => alternative.solverId === "rigorous-rcwa");
+    const preview = decision.alternatives.find((alternative) => alternative.solverId === "rcwa-1d-preview");
 
     expect(rcwa?.status).toBe("rejected");
     expect(rcwa?.reasons.join(" ")).toContain("nonperiodic finite");
+    expect(preview?.status).toBe("rejected");
   });
 
   it("explains why scalar propagation is rejected for finite material geometry", () => {
@@ -131,9 +135,10 @@ describe("L9.4 solver capability matrix", () => {
     expect(row?.cells.find((cell) => cell.solverId === "planar-tmm")?.status).toBe("best");
   });
 
-  it("shows RCWA as executable for 1D periodic gratings", () => {
+  it("shows rigorous RCWA as primary and RCWA preview as diagnostic for 1D periodic gratings", () => {
     const row = methodSelectionMatrix().find((item) => item.featureId === "periodic-1d-grating");
-    expect(row?.cells.find((cell) => cell.solverId === "rcwa-1d-preview")?.status).toBe("best");
+    expect(row?.cells.find((cell) => cell.solverId === "rigorous-rcwa")?.status).toBe("best");
+    expect(row?.cells.find((cell) => cell.solverId === "rcwa-1d-preview")?.status).toBe("diagnostic");
   });
 
   it("shows 2D FDTD as bounded diagnostic", () => {
@@ -156,8 +161,10 @@ describe("L9.4 solver capability matrix", () => {
 });
 
 describe("L9.4 solver router actions and exports", () => {
-  it("offers Open RCWA for periodic grating scenes", () => {
+  it("offers rigorous RCWA gate and diagnostic preview for periodic grating scenes", () => {
     const decision = routeSolverScene(createSolverRouteExampleScene("rcwa"));
+    expect(decision.routeActions.map((action) => action.id)).toContain("open-rigorous-rcwa-validation-gate");
+    expect(decision.routeActions.map((action) => action.id)).toContain("export-rcwa-validation-evidence-pack");
     expect(decision.routeActions.map((action) => action.id)).toContain("open-rcwa-preview-solver");
   });
 
@@ -185,11 +192,11 @@ describe("L9.4 solver router actions and exports", () => {
     const validation = validationPlanCsv(decision);
 
     expect(markdown).toContain("L9.4 Solver Route Report");
-    expect(markdown).toContain("RCWA Preview Solver");
-    expect(json.recommendedSolver).toBe("rcwa-1d-preview");
+    expect(markdown).toContain("Rigorous RCWA validation gate");
+    expect(json.recommendedSolver).toBe("rigorous-rcwa");
     expect(matrix).toContain("periodic-1d-grating");
     expect(unsupported).toContain("none");
-    expect(validation).toContain("rcwa-harmonic-convergence");
+    expect(validation).toContain("rigorous-rcwa-validation-gate");
   });
 });
 

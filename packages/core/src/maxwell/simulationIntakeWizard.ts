@@ -478,7 +478,7 @@ function builderTemplateFor(routeExample: SolverRouteExampleId, answers: Simulat
 
 function consistencyCasesFor(solverId: SolverRouteSolverId): CrossSolverConsistencyCaseId[] {
   if (solverId === "planar-tmm") return ["tmm-rcwa-no-pattern", "tmm-external-fdtd-slab"];
-  if (solverId === "rcwa-1d-preview") return ["tmm-rcwa-no-pattern", "rcwa-external-grating-fixture"];
+  if (solverId === "rigorous-rcwa" || solverId === "rcwa-1d-preview") return ["tmm-rcwa-no-pattern", "rcwa-external-grating-fixture"];
   if (solverId === "fdtd-2d-cpu" || solverId === "fdtd-2d-webgpu") return ["fdtd-cpu-webgpu-parity", "scalar-fdtd-aperture"];
   if (solverId === "external-fdtd-meep") return ["tmm-external-fdtd-slab", "absorber-consistency", "rcwa-external-grating-fixture"];
   if (solverId === "scalar-propagation") return ["scalar-fdtd-aperture", "tmm-scalar-lens-not-comparable"];
@@ -569,6 +569,7 @@ function templateLabelFor(routeExample: SolverRouteExampleId): string {
 function workbenchLabelFor(solverId: SolverRouteSolverId, answers?: SimulationIntakeAnswers): string {
   if (solverId === "planar-tmm") return "Planar TMM / coating workbench";
   if (solverId === "scalar-propagation") return "Scalar aperture/lens diagnostics";
+  if (solverId === "rigorous-rcwa") return "Rigorous RCWA validation gate";
   if (solverId === "rcwa-1d-preview") return "L9.3 RCWA Preview Solver";
   if (solverId === "fdtd-2d-cpu" || solverId === "fdtd-2d-webgpu") return answers?.desiredOutput === "field-animation" ? "L9.2 2D FDTD live field sandbox" : "L9.2 2D FDTD diagnostic sandbox";
   if (solverId === "external-fdtd-meep") return "L8.9 External FDTD run pack / import evidence";
@@ -576,7 +577,7 @@ function workbenchLabelFor(solverId: SolverRouteSolverId, answers?: SimulationIn
 }
 
 function targetFor(solverId: SolverRouteSolverId): SimulationIntakeAction["target"] {
-  if (solverId === "rcwa-1d-preview") return "rcwa";
+  if (solverId === "rigorous-rcwa" || solverId === "rcwa-1d-preview") return "rcwa";
   if (solverId === "fdtd-2d-cpu" || solverId === "fdtd-2d-webgpu") return "fdtd2d";
   if (solverId === "unsupported") return "gap";
   return "builder";

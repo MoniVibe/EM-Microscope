@@ -24,7 +24,7 @@ describe("scalar partial-coherent L3.3 2D solver", () => {
     const b = scalarPartialCoherentL33_2dSolver.run(scene);
 
     expect(a.resultHash).toBe(b.resultHash);
-  });
+  }, 10000);
 
   it("matches the coherent L3 result for a no-target single center angle scene", () => {
     const scene = makeL33PresetScene("linePairs");

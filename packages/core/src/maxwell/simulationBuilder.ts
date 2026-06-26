@@ -703,7 +703,7 @@ function simulationBuilderCapabilitySummary(elements: SimulationBuilderElement[]
       id: "solver-router-method-selection",
       label: "Solver Router / Method Selection Matrix",
       status: "executable" as const,
-      evidence: "L9.4 classifies planar, scalar, 1D periodic RCWA, bounded 2D FDTD, external FDTD, and unsupported/scaffold scene patterns with deterministic recommendations, alternatives, reasons, assumptions, validation checks, route actions, and report exports"
+      evidence: "L9.4 classifies planar, scalar, rigorous validation-gated periodic RCWA, bounded 2D FDTD, external FDTD, and unsupported/scaffold scene patterns with deterministic recommendations, alternatives, reasons, assumptions, validation checks, route actions, and report exports"
     },
     {
       id: "solver-route-report-export",

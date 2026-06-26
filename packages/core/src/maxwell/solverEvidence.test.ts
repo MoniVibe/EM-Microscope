@@ -33,11 +33,12 @@ describe("L9.5 solver evidence task generation", () => {
     expect(task.generatedArtifacts.map((artifact) => artifact.filename)).toContain("scalar_profiles.csv");
   });
 
-  it("generates RCWA evidence task for 1D grating route", () => {
+  it("generates rigorous RCWA validation-gate task for 1D grating route", () => {
     const task = taskFor("rcwa");
-    expect(task.routeId).toBe("rcwa-1d-preview");
-    expect(task.taskType).toBe("rcwa-convergence");
-    expect(task.generatedArtifacts.map((artifact) => artifact.filename)).toContain("rcwa_convergence.csv");
+    expect(task.routeId).toBe("rigorous-rcwa");
+    expect(task.taskType).toBe("rigorous-rcwa-validation-gate");
+    expect(task.generatedArtifacts.map((artifact) => artifact.filename)).toContain("rigorous_rcwa_validation_gate.json");
+    expect(task.requiredInputs.find((input) => input.id === "s4_or_published_order_reference")?.status).toBe("external-required");
   });
 
   it("generates 2D FDTD evidence task for bounded finite slice route", () => {
@@ -87,11 +88,11 @@ describe("L9.5 solver evidence pack artifacts", () => {
     expect(names).toContain("field_monitor_summary.csv");
   });
 
-  it("lists expected RCWA convergence artifacts", () => {
+  it("lists expected rigorous RCWA validation-gate artifacts", () => {
     const names = taskFor("rcwa").generatedArtifacts.map((artifact) => artifact.filename);
-    expect(names).toContain("rcwa_orders.csv");
-    expect(names).toContain("rcwa_convergence.csv");
-    expect(names).toContain("rcwa_tmm_consistency.csv");
+    expect(names).toContain("rigorous_rcwa_benchmark_matrix.csv");
+    expect(names).toContain("rigorous_rcwa_convergence.csv");
+    expect(names).toContain("rigorous_rcwa_external_reference_checklist.csv");
   });
 
   it("lists expected 2D FDTD stability/convergence artifacts", () => {
@@ -120,10 +121,16 @@ describe("L9.5 solver evidence router actions and promotion", () => {
     expect(taskFor("planar").actions.map((action) => action.id)).toContain("generate-evidence-pack");
   });
 
-  it("offers Run In-Browser Checks for scalar/RCWA/2D FDTD routes", () => {
+  it("offers Run In-Browser Checks for scalar/rigorous RCWA/2D FDTD routes", () => {
     for (const example of ["scalar", "rcwa", "fdtd2d"] as const) {
       expect(taskFor(example).actions.map((action) => action.id)).toContain("run-available-in-browser-checks");
     }
+  });
+
+  it("offers RCWA benchmark import and validation actions for rigorous RCWA routes", () => {
+    const ids = taskFor("rcwa").actions.map((action) => action.id);
+    expect(ids).toContain("import-rcwa-benchmark-evidence");
+    expect(ids).toContain("validate-rcwa-gate");
   });
 
   it("offers external FDTD run-pack and receipt actions for external routes", () => {
@@ -152,9 +159,9 @@ describe("L9.5 solver evidence exports", () => {
   it("exports Markdown/JSON/CSV evidence task reports", () => {
     const task = taskFor("rcwa");
     expect(solverEvidenceTaskMarkdown(task)).toContain("L9.5 Solver Evidence Task");
-    expect(JSON.parse(solverEvidenceTaskJson(task)).taskType).toBe("rcwa-convergence");
-    expect(solverEvidenceArtifactsCsv(task)).toContain("rcwa_orders.csv");
-    expect(solverEvidenceValidationPlanCsv(task)).toContain("rcwa-harmonic-convergence");
+    expect(JSON.parse(solverEvidenceTaskJson(task)).taskType).toBe("rigorous-rcwa-validation-gate");
+    expect(solverEvidenceArtifactsCsv(task)).toContain("rigorous_rcwa_benchmark_matrix.csv");
+    expect(solverEvidenceValidationPlanCsv(task)).toContain("rigorous-rcwa-validation-gate");
     expect(solverEvidenceInputsCsv(task)).toContain("source-model");
     expect(solverEvidenceActionsCsv(task)).toContain("Generate Evidence Pack");
   });
@@ -193,6 +200,6 @@ describe("L9.5 boundaries and regressions", () => {
     const decision = routeSolverScene(scene);
     const task = createSolverEvidenceTask(scene, decision);
     expect(task.routeHash).toBe(decision.resultHash);
-    expect(decision.recommendedSolver).toBe("rcwa-1d-preview");
+    expect(decision.recommendedSolver).toBe("rigorous-rcwa");
   });
 });

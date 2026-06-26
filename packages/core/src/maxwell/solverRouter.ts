@@ -1,7 +1,7 @@
 import { fnv1a64, stableStringify } from "../scene/hashScene";
 import type { SimulationBuilderElementKind, SimulationBuilderScenario } from "./simulationBuilder";
 
-export type SolverRouteSolverId = "planar-tmm" | "scalar-propagation" | "rcwa-1d-preview" | "fdtd-2d-cpu" | "fdtd-2d-webgpu" | "external-fdtd-meep" | "unsupported";
+export type SolverRouteSolverId = "planar-tmm" | "scalar-propagation" | "rigorous-rcwa" | "rcwa-1d-preview" | "fdtd-2d-cpu" | "fdtd-2d-webgpu" | "external-fdtd-meep" | "unsupported";
 
 export type SolverExecution = "in-browser" | "external" | "scaffold" | "not-implemented";
 export type SolverDimensions = "1d-planar" | "2d" | "2.5d" | "3d-external" | "periodic-1d" | "none";
@@ -129,7 +129,8 @@ export const l94SolverRouterBoundary = [
   "L9.4 does not add new optical physics, new RCWA/FDTD/FEM/BEM engines, or a replacement for external Meep/FDTD.",
   "L9.4 does not implement arbitrary 3D Maxwell, arbitrary CAD/freeform geometry solving, FEM, BEM, production RCWA certification, production FDTD certification, digital twin behavior, manufacturing certification, or lab-accredited validation.",
   "2D FDTD remains a bounded diagnostic slice workflow; WebGPU is optional acceleration with CPU fallback.",
-  "1D RCWA remains a bounded binary-grating preview with convergence and no-pattern TMM consistency diagnostics."
+  "Rigorous RCWA is a validation-gated route for periodic patterned stacks; production use still requires the RCWA validation gate and external/published benchmark evidence.",
+  "1D RCWA Preview remains a bounded diagnostic binary-grating preview with convergence and no-pattern TMM consistency diagnostics."
 ] as const;
 
 export const solverCapabilities: SolverCapability[] = [
@@ -156,6 +157,18 @@ export const solverCapabilities: SolverCapability[] = [
     validationAvailable: ["Airy/slit references", "energy ledger", "monitor-stack previews"],
     riskLevel: "medium",
     notes: ["Useful for ideal masks and lenses, not finite material discontinuities."]
+  },
+  {
+    id: "rigorous-rcwa",
+    label: "Rigorous RCWA validation gate",
+    implemented: true,
+    execution: "external",
+    dimensions: "2.5d",
+    supports: ["periodic patterned multilayer stacks", "Fourier-modal order/field evidence", "harmonic convergence artifacts", "external S4/published benchmark handoff"],
+    rejects: ["nonperiodic finite block", "curved/freeform CAD gratings", "ungated production/certification claims", "FEM/BEM replacement"],
+    validationAvailable: ["RCWA validation gate", "harmonic convergence", "external order references", "complex E/H order and near-field references"],
+    riskLevel: "high",
+    notes: ["Primary route for patterned periodic stacks, but production evidence remains external-required until the validation gate is complete."]
   },
   {
     id: "rcwa-1d-preview",
@@ -402,7 +415,8 @@ export function methodSelectionMatrix(): MethodMatrixRow[] {
       bySolver: {
         "planar-tmm": ["best", "Best for laterally invariant multilayer R/T/A.", "Open TMM coating workbench"],
         "scalar-propagation": ["not-valid", "Scalar propagation does not model multilayer Fresnel interference as the primary method.", "Use TMM"],
-        "rcwa-1d-preview": ["possible", "No-pattern RCWA consistency is possible but TMM is simpler and lower risk.", "Run no-pattern TMM check"],
+        "rigorous-rcwa": ["possible", "No-pattern rigorous RCWA consistency is possible but TMM is simpler and lower risk.", "Run no-pattern TMM check"],
+        "rcwa-1d-preview": ["diagnostic", "No-pattern RCWA preview consistency is a bounded diagnostic, not the primary planar route.", "Run no-pattern TMM check"],
         "fdtd-2d-cpu": ["overkill", "2D FDTD is diagnostic overkill for a planar stack.", "Use only for bounded diagnostic slice"],
         "fdtd-2d-webgpu": ["overkill", "WebGPU acceleration is optional and unnecessary for planar layers.", "Use CPU/TMM baseline"],
         "external-fdtd-meep": ["possible", "External FDTD can model it but is slower and needs run evidence.", "Export external pack"]
@@ -414,7 +428,8 @@ export function methodSelectionMatrix(): MethodMatrixRow[] {
       bySolver: {
         "planar-tmm": ["not-valid", "TMM has no lateral aperture or ideal lens propagation chain.", "Use scalar validation"],
         "scalar-propagation": ["best", "Best implemented in-browser route for ideal masks, lenses, and free-space propagation.", "Open scalar validation bench"],
-        "rcwa-1d-preview": ["not-valid", "RCWA requires periodic layered structure, not an isolated ideal lens chain.", "Use RCWA only for gratings"],
+        "rigorous-rcwa": ["not-valid", "RCWA requires periodic layered structure, not an isolated ideal lens chain.", "Use RCWA only for gratings"],
+        "rcwa-1d-preview": ["not-valid", "RCWA preview requires periodic layered structure, not an isolated ideal lens chain.", "Use RCWA only for gratings"],
         "fdtd-2d-cpu": ["diagnostic", "2D FDTD can be a bounded field diagnostic, not the preferred ideal-lens solver.", "Send 2D slice to sandbox"],
         "fdtd-2d-webgpu": ["diagnostic", "Optional acceleration for the bounded 2D diagnostic route only.", "Run parity if available"],
         "external-fdtd-meep": ["possible", "External FDTD is possible but usually unnecessary for ideal scalar elements.", "Export only if finite material geometry is introduced"]
@@ -424,9 +439,10 @@ export function methodSelectionMatrix(): MethodMatrixRow[] {
       featureId: "periodic-1d-grating",
       featureLabel: "1D periodic grating",
       bySolver: {
-        "planar-tmm": ["not-valid", "TMM is rejected because a lateral periodic pattern exists.", "Use RCWA preview"],
-        "scalar-propagation": ["not-valid", "Scalar chain does not compute grating order efficiency.", "Use RCWA preview"],
-        "rcwa-1d-preview": ["best", "Best implemented in-browser route for bounded 1D binary periodic gratings.", "Open RCWA Preview Solver"],
+        "planar-tmm": ["not-valid", "TMM is rejected because a lateral periodic pattern exists.", "Use rigorous RCWA validation gate"],
+        "scalar-propagation": ["not-valid", "Scalar chain does not compute grating order efficiency.", "Use rigorous RCWA validation gate"],
+        "rigorous-rcwa": ["best", "Primary validation-gated route for periodic patterned stacks and diffraction-order evidence.", "Open Rigorous RCWA Validation Gate"],
+        "rcwa-1d-preview": ["diagnostic", "The in-browser 1D binary preview is useful for bounded diagnostics, not the primary production route.", "Open RCWA Preview Solver"],
         "fdtd-2d-cpu": ["diagnostic", "2D FDTD can provide a small-field diagnostic but not preferred order efficiency.", "Send 2D slice if needed"],
         "fdtd-2d-webgpu": ["diagnostic", "Optional acceleration for diagnostic 2D slice only.", "Run CPU/GPU parity"],
         "external-fdtd-meep": ["possible", "External FDTD can validate harder grating cases but needs external run evidence.", "Export external evidence pack"]
@@ -438,7 +454,8 @@ export function methodSelectionMatrix(): MethodMatrixRow[] {
       bySolver: {
         "planar-tmm": ["not-valid", "TMM is rejected for finite lateral geometry.", "Use external FDTD evidence"],
         "scalar-propagation": ["not-valid", "Scalar propagation is rejected for finite material discontinuities.", "Use external FDTD evidence"],
-        "rcwa-1d-preview": ["not-valid", "RCWA is rejected because the geometry is nonperiodic and finite.", "Use external FDTD evidence"],
+        "rigorous-rcwa": ["not-valid", "RCWA is rejected because the geometry is nonperiodic and finite.", "Use external FDTD evidence"],
+        "rcwa-1d-preview": ["not-valid", "RCWA preview is rejected because the geometry is nonperiodic and finite.", "Use external FDTD evidence"],
         "fdtd-2d-cpu": ["diagnostic", "2D FDTD is a bounded diagnostic slice, not a full finite-geometry proof.", "Send 2D slice to sandbox"],
         "fdtd-2d-webgpu": ["diagnostic", "Optional acceleration for bounded diagnostic slice only.", "Run CPU/GPU parity"],
         "external-fdtd-meep": ["best", "Best available evidence path for finite material geometry.", "Export external FDTD run pack"]
@@ -450,6 +467,7 @@ export function methodSelectionMatrix(): MethodMatrixRow[] {
       bySolver: {
         "planar-tmm": ["unsupported", "Not a laterally invariant stack.", "Show unsupported items"],
         "scalar-propagation": ["unsupported", "Not an ideal scalar chain.", "Show unsupported items"],
+        "rigorous-rcwa": ["unsupported", "Not a periodic patterned stack route in the current app.", "Show unsupported items"],
         "rcwa-1d-preview": ["unsupported", "Not a bounded 1D periodic grating.", "Show unsupported items"],
         "fdtd-2d-cpu": ["unsupported", "2D FDTD is diagnostic only and does not solve arbitrary 3D geometry.", "Show unsupported items"],
         "fdtd-2d-webgpu": ["unsupported", "WebGPU route is still 2D diagnostic only.", "Show unsupported items"],
@@ -462,6 +480,7 @@ export function methodSelectionMatrix(): MethodMatrixRow[] {
       bySolver: {
         "planar-tmm": ["not-valid", "Curved material lens is not planar.", "Show unsupported items"],
         "scalar-propagation": ["possible", "Ideal thin-lens approximation is possible only if the curved body is replaced by an ideal lens.", "Open scalar validation bench"],
+        "rigorous-rcwa": ["not-valid", "Not a periodic patterned stack route in the current app.", "Show unsupported items"],
         "rcwa-1d-preview": ["not-valid", "Not a 1D periodic binary grating.", "Show unsupported items"],
         "fdtd-2d-cpu": ["unsupported", "2D sandbox does not implement real curved material lens solving.", "Show unsupported items"],
         "fdtd-2d-webgpu": ["unsupported", "WebGPU acceleration does not change the unsupported physics.", "Show unsupported items"],
@@ -581,7 +600,7 @@ function summarizeBuilderScene(scenario: SimulationBuilderScenario, features: Se
 
 function recommendedSolverFor(features: Set<SolverSceneFeatureId>): SolverRouteSolverId {
   if (hasUnsupportedFeature(features)) return "unsupported";
-  if (features.has("periodic-1d-grating")) return "rcwa-1d-preview";
+  if (features.has("periodic-1d-grating")) return "rigorous-rcwa";
   if (features.has("small-2d-finite-slice")) return "fdtd-2d-cpu";
   if (features.has("finite-material-geometry") || features.has("external-run-evidence")) return "external-fdtd-meep";
   if (features.has("ideal-aperture-lens")) return "scalar-propagation";
@@ -591,6 +610,7 @@ function recommendedSolverFor(features: Set<SolverSceneFeatureId>): SolverRouteS
 
 function statusFor(recommendedSolver: SolverRouteSolverId, features: Set<SolverSceneFeatureId>): SolverRouteStatus {
   if (recommendedSolver === "unsupported") return "unsupported";
+  if (recommendedSolver === "rigorous-rcwa") return "external-required";
   if (recommendedSolver === "external-fdtd-meep") return "external-required";
   if (recommendedSolver === "fdtd-2d-cpu" || features.has("periodic-1d-grating")) return "warning";
   return "ready";
@@ -623,6 +643,7 @@ function alternativeStatusFor(solverId: SolverRouteSolverId, features: Set<Solve
   if (hasUnsupportedFeature(features)) return solverId === "external-fdtd-meep" ? "external-only" : "unsupported";
   if (features.has("periodic-1d-grating")) {
     if (solverId === "external-fdtd-meep") return "possible";
+    if (solverId === "rcwa-1d-preview") return "diagnostic";
     if (solverId === "fdtd-2d-cpu" || solverId === "fdtd-2d-webgpu") return "diagnostic";
     return "rejected";
   }
@@ -643,6 +664,7 @@ function alternativeStatusFor(solverId: SolverRouteSolverId, features: Set<Solve
     return "rejected";
   }
   if (features.has("planar-layers")) {
+    if (solverId === "rigorous-rcwa") return "possible";
     if (solverId === "rcwa-1d-preview") return "possible";
     if (solverId === "external-fdtd-meep") return "possible";
     if (solverId === "fdtd-2d-cpu" || solverId === "fdtd-2d-webgpu") return "diagnostic";
@@ -654,6 +676,7 @@ function alternativeStatusFor(solverId: SolverRouteSolverId, features: Set<Solve
 function reasonsFor(solverId: SolverRouteSolverId, features: Set<SolverSceneFeatureId>, scene?: SolverSceneDescriptor): string[] {
   if (solverId === "planar-tmm") return ["The scene is laterally invariant enough for a planar multilayer stack.", "PlanarTmmBackend gives direct R/T/A and energy-balance checks."];
   if (solverId === "scalar-propagation") return ["The scene uses ideal aperture/lens/free-space elements.", "Scalar propagation is the implemented route for ideal masks and monitor-stack previews."];
+  if (solverId === "rigorous-rcwa") return ["The scene contains a periodic patterned stack that needs a Fourier-modal Maxwell route.", "Rigorous RCWA is selected as the validation-gated primary route and remains external-required until benchmark/convergence evidence passes."];
   if (solverId === "rcwa-1d-preview") return ["The scene contains a 1D periodic grating or patterned layer.", "RCWA Preview reports diffraction orders, R/T/A totals, harmonic convergence, and no-pattern TMM consistency."];
   if (solverId === "fdtd-2d-cpu") return ["The scene is a small bounded 2D finite slice.", "The CPU reference sandbox can run deterministic diagnostic TMz stepping with stability checks."];
   if (solverId === "fdtd-2d-webgpu") return ["Optional acceleration can be used when the browser supports WebGPU.", "CPU/GPU parity keeps CPU reference as the baseline."];
@@ -671,16 +694,19 @@ function alternativeReasonsFor(solverId: SolverRouteSolverId, status: SolverAlte
   if (status === "unsupported") return [`${getSolverCapability(solverId).label} is not executable for this feature set.`];
   if (features.has("periodic-1d-grating") && solverId === "planar-tmm") return ["TMM is rejected because a lateral periodic structure exists."];
   if (features.has("periodic-1d-grating") && solverId === "scalar-propagation") return ["Scalar propagation is rejected because diffraction-order efficiency is required."];
-  if (features.has("finite-material-geometry") && solverId === "rcwa-1d-preview") return ["RCWA is rejected for nonperiodic finite material geometry."];
+  if (features.has("finite-material-geometry") && solverId === "rigorous-rcwa") return ["Rigorous RCWA is rejected for nonperiodic finite material geometry."];
+  if (features.has("finite-material-geometry") && solverId === "rcwa-1d-preview") return ["RCWA preview is rejected for nonperiodic finite material geometry."];
   if (features.has("finite-material-geometry") && solverId === "scalar-propagation") return ["Scalar propagation is rejected for finite material discontinuities."];
   if (features.has("finite-material-geometry") && solverId === "planar-tmm") return ["TMM is rejected for finite lateral geometry."];
-  if (features.has("ideal-aperture-lens") && solverId === "rcwa-1d-preview") return ["RCWA is rejected because the scene is not periodic."];
+  if (features.has("ideal-aperture-lens") && solverId === "rigorous-rcwa") return ["Rigorous RCWA is rejected because the scene is not periodic."];
+  if (features.has("ideal-aperture-lens") && solverId === "rcwa-1d-preview") return ["RCWA preview is rejected because the scene is not periodic."];
   return [`${getSolverCapability(solverId).label} is not the appropriate primary route for the detected features.`];
 }
 
 function assumptionsFor(solverId: SolverRouteSolverId, features: Set<SolverSceneFeatureId>): string[] {
   if (solverId === "planar-tmm") return ["Layers are laterally invariant.", "Material indices are represented as constant samples.", "No finite aperture or lateral pattern is part of the TMM solve."];
   if (solverId === "scalar-propagation") return ["Apertures and lenses are ideal scalar elements.", "Paraxial/scalar approximations are acceptable for the diagnostic view.", "Finite material discontinuities are not part of this route."];
+  if (solverId === "rigorous-rcwa") return ["The structure is periodic and represented as a patterned layered stack.", "Sources are coherent plane-wave/Jones modes for the RCWA handoff.", "Production use requires passing the rigorous RCWA validation gate with external/published benchmark evidence."];
   if (solverId === "rcwa-1d-preview") return ["The grating is 1D, binary, rectangular, and periodic.", "Incidence is plane-wave.", "Harmonic count is capped for browser safety."];
   if (solverId === "fdtd-2d-cpu" || solverId === "fdtd-2d-webgpu") return ["The scene is a bounded 2D TMz diagnostic slice.", "Grid and step caps are respected.", "3D effects are outside the sandbox."];
   if (solverId === "external-fdtd-meep") return ["External solver execution occurs outside the browser.", "Receipts, flux summaries, and field slices are imported as evidence.", "Convergence/PML review remains required."];
@@ -692,6 +718,7 @@ function limitationsFor(solverId: SolverRouteSolverId, features: Set<SolverScene
   const shared = ["Not an automatic correctness proof.", "Not production solver certification.", "Not a digital twin or manufacturing certification workflow."];
   if (solverId === "planar-tmm") return ["No lateral pattern, aperture edge, finite block, or curved/freeform geometry solve.", ...shared];
   if (solverId === "scalar-propagation") return ["No finite material Maxwell geometry, vector high-NA, sensor-stack EM, or periodic order-efficiency solve.", ...shared];
+  if (solverId === "rigorous-rcwa") return ["Validation-gated only; external S4/published order-field and near-field references are required before production patterned-stack claims.", "No finite nonperiodic object, curved/freeform CAD, FEM, BEM, or certified production RCWA workflow.", ...shared];
   if (solverId === "rcwa-1d-preview") return ["Not arbitrary 2D-periodic RCWA, anisotropic/conical RCWA, freeform grating CAD, or production RCWA certification.", ...shared];
   if (solverId === "fdtd-2d-cpu" || solverId === "fdtd-2d-webgpu") return ["No arbitrary 3D Maxwell, production browser FDTD, required WebGPU execution, FEM, or BEM.", ...shared];
   if (solverId === "external-fdtd-meep") return ["The app exports/imports evidence but does not execute or certify external Meep/FDTD runs.", "No FEM/BEM implementation.", ...shared];
@@ -709,6 +736,16 @@ function validationChecksFor(solverId: SolverRouteSolverId, features: Set<Solver
     return [
       check("scalar-energy-ledger", "Scalar energy ledger", "available", "Track field energy through ideal masks and propagation."),
       check("airy-slit-reference", "Airy/slit reference", "available", "Compare aperture cases against existing scalar validation benchmarks.")
+    ];
+  }
+  if (solverId === "rigorous-rcwa") {
+    return [
+      check("rigorous-rcwa-validation-gate", "Rigorous RCWA validation gate", "external-required", "Pass the RCWA benchmark/convergence gate before using patterned-stack results for production claims."),
+      check("rcwa-harmonic-convergence", "Harmonic convergence", "available", "Run harmonic sweeps over diffraction orders, field components, and near-field observables."),
+      check("rcwa-complex-order-fields", "Complex E/H order fields", "available", "Emit phase-sensitive reflected/transmitted order-field evidence from the rigorous RCWA path."),
+      check("rcwa-near-field-samples", "Near-field monitor samples", "available", "Emit internal complex E/H monitor samples and convergence evidence where implemented."),
+      check("rcwa-external-order-reference", "External order reference", "external-required", "Import S4 or published diffraction-order references with source provenance."),
+      check("rcwa-external-near-field-reference", "External near-field reference", "external-required", "Import S4 or published complex E/H near-field monitor references where patterned near fields are claimed.")
     ];
   }
   if (solverId === "rcwa-1d-preview") {
@@ -743,6 +780,7 @@ function check(id: string, label: string, status: ValidationCheck["status"], des
 function costEstimateFor(solverId: SolverRouteSolverId): SolverCostEstimate {
   if (solverId === "planar-tmm") return { runtimeClass: "instant", computeLocation: "browser", relativeCost: "low", riskLevel: "low", notes: ["Small deterministic matrix calculation."] };
   if (solverId === "scalar-propagation") return { runtimeClass: "interactive", computeLocation: "browser", relativeCost: "low", riskLevel: "medium", notes: ["Interactive scalar grid/profile computation."] };
+  if (solverId === "rigorous-rcwa") return { runtimeClass: "external-run", computeLocation: "external", relativeCost: "high", riskLevel: "high", notes: ["Internal rigorous RCWA diagnostics exist, but production patterned-stack use requires external/published benchmark evidence."] };
   if (solverId === "rcwa-1d-preview") return { runtimeClass: "bounded-browser", computeLocation: "browser", relativeCost: "medium", riskLevel: "medium", notes: ["Harmonic count is capped and high contrast requires caution."] };
   if (solverId === "fdtd-2d-cpu") return { runtimeClass: "bounded-browser", computeLocation: "browser", relativeCost: "medium", riskLevel: "medium", notes: ["Bounded diagnostic stepping with grid/object caps."] };
   if (solverId === "fdtd-2d-webgpu") return { runtimeClass: "bounded-browser", computeLocation: "browser-or-gpu", relativeCost: "medium", riskLevel: "medium", notes: ["Optional acceleration, platform dependent, CPU fallback required."] };
@@ -757,6 +795,11 @@ function routeActionsFor(solverId: SolverRouteSolverId, features: Set<SolverScen
   ];
   if (solverId === "planar-tmm") actions.unshift(action("open-tmm-coating-workbench", "Open TMM Coating Workbench", solverId, "open-panel", true, "Planar stack is executable with PlanarTmmBackend."));
   if (solverId === "scalar-propagation") actions.unshift(action("open-scalar-validation-bench", "Open Scalar Validation Bench", solverId, "open-panel", true, "Ideal scalar chain is executable in-browser."));
+  if (solverId === "rigorous-rcwa") {
+    actions.unshift(action("open-rcwa-preview-solver", "Open RCWA Preview Solver", "rcwa-1d-preview", "open-panel", true, "Use the bounded L9.3 preview only as diagnostic supporting evidence."));
+    actions.unshift(action("export-rcwa-validation-evidence-pack", "Export RCWA Validation Evidence Pack", solverId, "export", true, "Package convergence, order-field, near-field, and external-reference checklist artifacts."));
+    actions.unshift(action("open-rigorous-rcwa-validation-gate", "Open Rigorous RCWA Validation Gate", solverId, "open-panel", true, "Periodic patterned stacks require the rigorous RCWA validation gate before production use."));
+  }
   if (solverId === "rcwa-1d-preview") actions.unshift(action("open-rcwa-preview-solver", "Open RCWA Preview Solver", solverId, "open-panel", true, "1D periodic grating matches the L9.3 RCWA preview lane."));
   if (solverId === "fdtd-2d-cpu" || features.has("small-2d-finite-slice")) actions.unshift(action("send-2d-slice-to-fdtd-sandbox", "Send 2D Slice to FDTD Sandbox", "fdtd-2d-cpu", "handoff", true, "Bounded diagnostic 2D slice can be handed to the sandbox."));
   if (solverId === "external-fdtd-meep") {
@@ -788,7 +831,8 @@ function unsupportedItemsFor(features: Set<SolverSceneFeatureId>): string[] {
 
 function assumptionsForCell(featureId: MethodMatrixFeatureId, solverId: SolverRouteSolverId): string[] {
   if (solverId === "fdtd-2d-webgpu") return ["WebGPU is optional and CPU fallback remains valid."];
-  if (featureId === "periodic-1d-grating") return ["Plane-wave incidence and bounded 1D periodic structure are assumed for RCWA."];
+  if (featureId === "periodic-1d-grating" && solverId === "rigorous-rcwa") return ["Plane-wave/Jones incidence and a periodic patterned stack are assumed for the validation-gated RCWA route."];
+  if (featureId === "periodic-1d-grating") return ["Plane-wave incidence and bounded 1D periodic structure are assumed for RCWA diagnostics."];
   if (featureId === "curved-material-lens" && solverId === "scalar-propagation") return ["Only an ideal thin-lens substitute is allowed; real curved material solving is not implied."];
   if (solverId === "external-fdtd-meep") return ["External execution and imported evidence are required."];
   return ["Use only within the declared solver capability boundary."];
